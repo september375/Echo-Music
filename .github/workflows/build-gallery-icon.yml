@@ -11,6 +11,7 @@ permissions:
 
 jobs:
   build-android:
+    name: Build Android APK
     runs-on: ubuntu-24.04
     timeout-minutes: 120
 
@@ -26,20 +27,16 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
+
       - name: Configure Android SDK
-        shell: bash
         run: |
           echo "sdk.dir=$ANDROID_HOME" > local.properties
-
-          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-
-          test -x "$SDKMANAGER"
-
-          set +o pipefail
-          yes 2>/dev/null | "$SDKMANAGER" --licenses > /tmp/android-licenses.log 2>&1
-          set -o pipefail
-
-          "$SDKMANAGER" "platform-tools"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -55,6 +52,7 @@ jobs:
       - name: Generate Android
         shell: bash
         run: |
+          set -o pipefail
           ./gradlew :app:assembleUniversalGmsDebug \
             --no-daemon \
             --warning-mode summary \
@@ -68,15 +66,11 @@ jobs:
           name: Echo-Music-Android
           path: '**/build/outputs/apk/**/*.apk'
           if-no-files-found: error
-          retention-days: 30
 
       - name: Upload Build Log
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Complete-Build-Log
-          path: |
-            build.log
-            /tmp/android-licenses.log
-            **/build/reports/**
-          if-no-files-found: warn
+          name: Build-Log
+          path: build.log
+          if-no-files-found: ignore
